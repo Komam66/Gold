@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cours de l'or en FCFA</title>
+<style>
+:root{--bg:#0f2a22;--panel:#16372d;--line:#2b5446;--gold:#e3b548;--text:#f1ecda;--muted:#9db5a8;--up:#7fd99a;--down:#f19a8a}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{padding:max(16px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom));max-width:520px;margin:0 auto}
+h1{font-size:1rem;font-weight:600;color:var(--muted);margin:4px 0 18px}
+.hero{padding:6px 0 20px;border-bottom:1px solid var(--line)}
+.price{font-family:Georgia,"Times New Roman",serif;font-size:clamp(2.4rem,13vw,3.6rem);color:var(--gold);line-height:1.05;letter-spacing:-.01em}
+.unit{color:var(--muted);font-size:.95rem;margin-top:4px}
+.chg{margin-top:10px;font-size:.95rem}
+.up{color:var(--up)}.down{color:var(--down)}
+.meta{color:var(--muted);font-size:.8rem;margin-top:8px}
+button{font:inherit;border:0;border-radius:10px;padding:12px 16px;background:var(--gold);color:#201a05;font-weight:600;cursor:pointer}
+button.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.row{display:flex;gap:10px;margin-top:14px}
+.row>*{flex:1}
+section{margin-top:24px}
+h2{font-size:1rem;margin:0 0 10px;font-weight:600}
+.grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.cell{background:var(--panel);border-radius:10px;padding:10px}
+.cell b{display:block;font-family:Georgia,serif;font-size:1.05rem;color:var(--text)}
+.cell span{font-size:.78rem;color:var(--muted)}
+label{display:block;font-size:.85rem;color:var(--muted);margin-bottom:4px}
+input,select{width:100%;font:inherit;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--text)}
+.result{margin-top:14px;font-family:Georgia,serif;font-size:1.7rem;color:var(--gold)}
+svg{width:100%;height:80px;display:block;margin-top:6px}
+.err{color:var(--down);font-size:.9rem;margin-top:10px;min-height:1.2em}
+#setup{background:var(--panel);border-radius:12px;padding:14px;margin-top:18px}
+#setup p{margin:0 0 10px;font-size:.9rem;color:var(--muted)}
+.hidden{display:none}
+.banner{background:var(--gold);color:#201a05;border-radius:10px;padding:12px 14px;font-weight:600;margin-bottom:12px}
+</style>
+</head>
+<body>
+<h1>Or 24 carats · prix en FCFA</h1>
+
+<div class="hero">
+  <div class="price" id="gram">—</div>
+  <div class="unit">FCFA le gramme</div>
+  <div class="chg" id="chg"></div>
+  <div class="meta" id="meta">Pas encore de prix.</div>
+  <div class="row"><button id="refresh">Actualiser</button><button class="ghost" id="keyBtn">Clé API</button></div>
+  <div class="err" id="err" role="status"></div>
+</div>
+
+<div id="setup" class="hidden">
+  <p>Entre ta clé gratuite GoldAPI (goldapi.io). Elle reste enregistrée sur ce téléphone.</p>
+  <input id="keyInput" placeholder="goldapi-xxxxxxxx" autocomplete="off">
+  <div class="row"><button id="saveKey">Enregistrer</button></div>
+</div>
+
+<section>
+  <h2>Autres unités</h2>
+  <div class="grid">
+    <div class="cell"><b id="oz">—</b><span>l'once</span></div>
+    <div class="cell"><b id="kg">—</b><span>le kilo</span></div>
+    <div class="cell"><b id="eur">—</b><span>€ le gramme</span></div>
+  </div>
+</section>
+
+<section>
+  <h2>Évolution depuis ton dernier passage</h2>
+  <svg id="spark" viewBox="0 0 300 80" preserveAspectRatio="none" aria-label="Courbe du prix"></svg>
+  <div class="meta" id="sparkMeta"></div>
+</section>
+
+<section>
+  <h2>Alertes de prix</h2>
+  <div id="alertBanner" class="banner hidden" role="alert"></div>
+  <div class="row" style="margin-top:0">
+    <div><label for="aUp">Me prévenir au-dessus de</label><input id="aUp" type="number" inputmode="numeric" min="0" placeholder="FCFA / g"></div>
+    <div><label for="aDown">Me prévenir en dessous de</label><input id="aDown" type="number" inputmode="numeric" min="0" placeholder="FCFA / g"></div>
+  </div>
+  <div class="row"><button id="aSave">Enregistrer les alertes</button></div>
+  <div class="meta" id="aMeta">Les alertes sont vérifiées à chaque actualisation, quand l'appli est ouverte.</div>
+</section>
+
+<section>
+  <h2>Calculer la valeur de mon or</h2>
+  <label for="w">Poids (grammes)</label>
+  <input id="w" type="number" inputmode="decimal" min="0" step="0.01" placeholder="ex. 12,5">
+  <div style="height:10px"></div>
+  <label for="k">Pureté</label>
+  <select id="k">
+    <option value="1">24 carats (999)</option>
+    <option value="0.9167">22 carats</option>
+    <option value="0.75" selected>18 carats</option>
+    <option value="0.585">14 carats</option>
+  </select>
+  <div class="result" id="val">0 FCFA</div>
+  <div class="meta">Valeur au cours mondial. Un acheteur local propose en général moins.</div>
+</section>
+
+<script>
+const XOF_PER_EUR = 655.957, G_PER_OZ = 31.1034768;
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v===null?d:JSON.parse(v);}catch(e){return d;} },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+};
+let gramFcfa = store.get('last', {}).gram || 0;
+const fmt = n => Math.round(n).toLocaleString('fr-FR');
+
+function show(p){
+  gramFcfa = p.gram;
+  $('gram').textContent = fmt(p.gram);
+  $('oz').textContent = fmt(p.gram * G_PER_OZ);
+  $('kg').textContent = fmt(p.gram * 1000);
+  $('eur').textContent = (p.gram / XOF_PER_EUR).toFixed(2).replace('.', ',');
+  const d = new Date(p.t);
+  $('meta').textContent = 'Dernière mise à jour : ' + d.toLocaleDateString('fr-FR') + ' à ' + d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+  if (typeof p.chp === 'number'){
+    const up = p.chp >= 0;
+    $('chg').className = 'chg ' + (up ? 'up' : 'down');
+    $('chg').textContent = (up ? '+' : '') + p.chp.toFixed(2).replace('.', ',') + ' % sur 24 h';
+  }
+  calc();
+  checkAlerts();
+}
+
+function spark(){
+  const h = store.get('hist', []);
+  const svg = $('spark');
+  if (h.length < 2){ svg.innerHTML = ''; $('sparkMeta').textContent = 'La courbe apparaît après deux actualisations.'; return; }
+  const v = h.map(x => x.gram), min = Math.min(...v), max = Math.max(...v), r = (max - min) || 1;
+  const pts = v.map((y, i) => (i / (v.length - 1) * 300).toFixed(1) + ',' + (72 - (y - min) / r * 64).toFixed(1)).join(' ');
+  svg.innerHTML = '<polyline fill="none" stroke="#e3b548" stroke-width="2.5" stroke-linejoin="round" points="' + pts + '"/>';
+  $('sparkMeta').textContent = 'Plus bas ' + fmt(min) + ' · plus haut ' + fmt(max) + ' FCFA/g sur ' + h.length + ' relevés';
+}
+
+async function load(){
+  const key = store.get('key', '');
+  if (!key){ $('setup').classList.remove('hidden'); $('err').textContent = 'Ajoute ta clé API pour voir le prix en direct.'; return; }
+  $('err').textContent = ''; $('refresh').disabled = true; $('refresh').textContent = 'Chargement…';
+  try{
+    const res = await fetch('https://www.goldapi.io/api/XAU/EUR', { headers: { 'x-access-token': key, 'Content-Type': 'application/json' } });
+    if (!res.ok) throw new Error(res.status === 401 || res.status === 403 ? 'Clé API refusée. Vérifie-la.' : 'Le service ne répond pas (code ' + res.status + ').');
+    const j = await res.json();
+    const eurOz = j.price;
+    if (typeof eurOz !== 'number') throw new Error('Réponse inattendue du service.');
+    const p = { gram: eurOz / G_PER_OZ * XOF_PER_EUR, chp: j.chp, t: Date.now() };
+    store.set('last', p);
+    const h = store.get('hist', []); h.push({ gram: p.gram, t: p.t }); store.set('hist', h.slice(-60));
+    show(p); spark();
+  }catch(e){
+    $('err').textContent = (e instanceof TypeError ? 'Pas de connexion. Dernier prix connu affiché.' : e.message);
+  }finally{
+    $('refresh').disabled = false; $('refresh').textContent = 'Actualiser';
+  }
+}
+
+function checkAlerts(){
+  const a = store.get('alerts', {});
+  const b = $('alertBanner');
+  let msg = '';
+  if (a.up && gramFcfa >= a.up) msg = 'L\'or a dépassé ' + fmt(a.up) + ' FCFA/g : ' + fmt(gramFcfa) + ' maintenant.';
+  else if (a.down && gramFcfa <= a.down) msg = 'L\'or est passé sous ' + fmt(a.down) + ' FCFA/g : ' + fmt(gramFcfa) + ' maintenant.';
+  if (!msg){ b.classList.add('hidden'); return; }
+  b.textContent = msg; b.classList.remove('hidden');
+  if (store.get('lastNotif', '') !== msg){
+    store.set('lastNotif', msg);
+    try{ navigator.vibrate && navigator.vibrate([200, 100, 200]); }catch(e){}
+    try{ if ('Notification' in window && Notification.permission === 'granted') new Notification('Cours de l\'or', { body: msg }); }catch(e){}
+  }
+}
+
+function calc(){
+  const w = parseFloat(String($('w').value).replace(',', '.')) || 0;
+  $('val').textContent = fmt(w * parseFloat($('k').value) * gramFcfa) + ' FCFA';
+}
+
+$('refresh').onclick = load;
+$('keyBtn').onclick = () => { $('keyInput').value = store.get('key', ''); $('setup').classList.toggle('hidden'); };
+$('saveKey').onclick = () => { store.set('key', $('keyInput').value.trim()); $('setup').classList.add('hidden'); load(); };
+$('w').oninput = calc; $('k').onchange = calc;
+
+const al = store.get('alerts', {});
+if (al.up) $('aUp').value = al.up;
+if (al.down) $('aDown').value = al.down;
+$('aSave').onclick = () => {
+  const up = parseFloat($('aUp').value) || 0, down = parseFloat($('aDown').value) || 0;
+  store.set('alerts', { up, down }); store.set('lastNotif', '');
+  try{ if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission(); }catch(e){}
+  $('aMeta').textContent = (up || down) ? 'Alertes enregistrées.' : 'Alertes désactivées.';
+  checkAlerts();
+};
+
+const last = store.get('last', null);
+if (last && last.gram) show(last);
+spark();
+load();
+setInterval(load, 15 * 60 * 1000);
+</script>
+</body>
+</html>
